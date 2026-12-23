@@ -58,23 +58,54 @@
             @testset "4-bus case" begin
                 result = solve_tnep(case4, PowerModels.LPACCPowerModel, scip; setting=s)
                 @test result["termination_status"] == OPTIMAL
-                @test result["objective"] ≈ 333.095 rtol=1e-3
+                @test result["objective"] ≈ 333.244 rtol=1e-3
                 @test result["solution"]["ne_branch"]["1"]["built"] ≈ 1 atol=1e-3
                 @test result["solution"]["branchdc_ne"]["1"]["isbuilt"] ≈ 0 atol=1e-3
                 @test result["solution"]["branchdc_ne"]["3"]["isbuilt"] ≈ 1 atol=1e-3
                 @test result["solution"]["convdc_ne"]["1"]["isbuilt"] ≈ 1 atol=1e-3
                 @test result["solution"]["branchdc_ne"]["1"]["pf"] ≈ 0 atol=1e-3
-                @test result["solution"]["branchdc_ne"]["3"]["pf"] ≈ -1.0110 rtol=1e-3
+                @test result["solution"]["branchdc_ne"]["3"]["pf"] ≈ -1.0125 rtol=1e-3
                 @test result["solution"]["convdc_ne"]["1"]["pconv"] ≈ -1 rtol=1e-3
             end
             @testset "9-bus case" begin
                 result = solve_tnep(case9, PowerModels.LPACCPowerModel, scip; setting=s)
                 @test result["termination_status"] == OPTIMAL
-                @test result["objective"] ≈ 42.58 rtol=1e-3
+                @test result["objective"] ≈ 42.60 rtol=1e-3
                 @test result["solution"]["branchdc_ne"]["1"]["isbuilt"] ≈ 1 atol=1e-3
                 @test result["solution"]["convdc_ne"]["1"]["isbuilt"] ≈ 1 atol=1e-3
                 @test result["solution"]["convdc_ne"]["2"]["isbuilt"] ≈ 1 atol=1e-3
-                @test result["solution"]["branchdc_ne"]["1"]["pf"] ≈ 0.7586 rtol=2e-2 # Shallow minimum
+                @test result["solution"]["branchdc_ne"]["1"]["pf"] ≈ 0.7249 rtol=2e-2 # Shallow minimum
+            end
+            @testset "Consistency with existing converters" begin
+                # A candidate converter replaces the identical converter 2. If it is built, the operational cost must be the same as with
+                # the existing converter (the stricter limits of its transformer and reactor flows do not affect the cost here). If it is
+                # not built, the cost must be the same as without the converter.
+                existing = parse_file(pkgdir(PowerModelsACDC, "test", "data", "case5_acdc.m"); tnep=true)
+                removed = deepcopy(existing)
+                conv = pop!(removed["convdc"], "2")
+                candidate = deepcopy(removed)
+                @testset "Built" begin
+                    candidate["convdc_ne"] = Dict{String,Any}("2" => merge(conv, Dict("cost" => 1.0)))
+                    result = solve_tnep(candidate, PowerModels.LPACCPowerModel, scip; setting=s)
+                    reference = solve_acdcopf(existing, PowerModels.LPACCPowerModel, ipopt)
+                    @test result["termination_status"] == OPTIMAL
+                    @test result["objective"] ≈ reference["objective"] + 1.0 rtol=1e-4
+                    sol = result["solution"]["convdc_ne"]["2"]
+                    @test sol["isbuilt"] ≈ 1 atol=1e-3
+                    @test sol["iconv"] ≈ abs(sol["pconv"]) atol=1e-4
+                    @test sol["pconv"] + sol["pdc"] ≈ conv["LossA"] + conv["LossB"] * abs(sol["pconv"]) rtol=1e-3
+                end
+                @testset "Not built" begin
+                    candidate["convdc_ne"] = Dict{String,Any}("2" => merge(conv, Dict("cost" => 100.0)))
+                    result = solve_tnep(candidate, PowerModels.LPACCPowerModel, scip; setting=s)
+                    reference = solve_acdcopf(removed, PowerModels.LPACCPowerModel, ipopt)
+                    @test result["termination_status"] == OPTIMAL
+                    @test result["objective"] ≈ reference["objective"] rtol=1e-4
+                    sol = result["solution"]["convdc_ne"]["2"]
+                    for key in ("isbuilt", "pgrid", "qgrid", "pconv", "qconv", "pdc", "iconv")
+                        @test sol[key] ≈ 0 atol=1e-4
+                    end
+                end
             end
         end
         @testset "QCRMPowerModel" begin
@@ -191,7 +222,7 @@
             @testset "4-bus case" begin
                 result = solve_tnep(case4, PowerModels.LPACCPowerModel, scip, multinetwork=true; setting=s)
                 @test result["termination_status"] == OPTIMAL
-                @test result["objective"] ≈ 666.2 rtol=1e-3
+                @test result["objective"] ≈ 666.5 rtol=1e-3
                 @test result["solution"]["nw"]["1"]["ne_branch"]["1"]["built"] ≈ 1 atol=1e-3
                 @test result["solution"]["nw"]["2"]["ne_branch"]["1"]["built"] ≈ 1 atol=1e-3
                 @test result["solution"]["nw"]["1"]["branchdc_ne"]["1"]["isbuilt"] ≈ 0 atol=1e-3
@@ -202,8 +233,8 @@
                 @test result["solution"]["nw"]["2"]["convdc_ne"]["1"]["isbuilt"] ≈ 1 atol=1e-3
                 @test result["solution"]["nw"]["1"]["branchdc_ne"]["1"]["pf"] ≈ 0 atol=1e-3
                 @test result["solution"]["nw"]["2"]["branchdc_ne"]["1"]["pf"] ≈ 0 atol=1e-3
-                @test result["solution"]["nw"]["1"]["branchdc_ne"]["3"]["pf"] ≈ -1.011 rtol=1e-3
-                @test result["solution"]["nw"]["2"]["branchdc_ne"]["3"]["pf"] ≈ -1.011 rtol=1e-3
+                @test result["solution"]["nw"]["1"]["branchdc_ne"]["3"]["pf"] ≈ -1.0125 rtol=1e-3
+                @test result["solution"]["nw"]["2"]["branchdc_ne"]["3"]["pf"] ≈ -1.0125 rtol=1e-3
                 @test result["solution"]["nw"]["1"]["convdc_ne"]["1"]["pconv"] ≈ -1 rtol=1e-3
                 @test result["solution"]["nw"]["2"]["convdc_ne"]["1"]["pconv"] ≈ -1 rtol=1e-3
             end

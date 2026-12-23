@@ -301,9 +301,10 @@ function constraint_conv_reactor_ne(pm::_PM.AbstractLPACModel, n::Int, i::Int, r
     z = _PM.var(pm, n, :conv_ne)[i]
 
     phi_vmc_ub = JuMP.upper_bound(phi_vmc)
-    ppr_to_ub = JuMP.upper_bound(_PM.var(pm, n)[:pconv_ac_ne][i])
-    qpr_to_ub = JuMP.upper_bound(_PM.var(pm, n)[:qconv_ac_ne][i])
-    Smax = sqrt(ppr_to_ub^2 + qpr_to_ub^2)
+    # Smax is derived from the active and reactive power limits, it is not an independent apparent power rating of the converter
+    p_abs_max = max(abs(JuMP.lower_bound(pconv_ac)), abs(JuMP.upper_bound(pconv_ac)))
+    q_abs_max = max(abs(JuMP.lower_bound(qconv_ac)), abs(JuMP.upper_bound(qconv_ac)))
+    Smax = sqrt(p_abs_max^2 + q_abs_max^2)
     zc = rc + im*xc
     if reactor
         yc = 1/(zc)
@@ -318,7 +319,7 @@ function constraint_conv_reactor_ne(pm::_PM.AbstractLPACModel, n::Int, i::Int, r
         JuMP.@constraint(pm.model, vac == vaf)
         JuMP.@constraint(pm.model, (1*z+phi_vmf) == (1*z+phi_vmc))
    end
-    c6 = constraint_conv_capacity_PWL(pm, n, ppr_to, qpr_to, ppr_to_ub, qpr_to_ub, Smax)
+    c6 = constraint_conv_capacity_PWL(pm, n, ppr_to, qpr_to, p_abs_max, q_abs_max, Smax)
     relaxation_semicont_variable_on_off(pm.model, phi_vmc, z)
     relaxation_semicont_variable_on_off(pm.model, vac, z)
 end
@@ -335,12 +336,15 @@ function constraint_conv_filter_ne(pm::_PM.AbstractLPACModel, n::Int, i::Int, bv
     JuMP.@constraint(pm.model, qpr_fr + qtf_to + -bv*filter*(1*z+2*phi_vmf) == 0)
 end
 
-"Converter current relations for network expansion in LPAC models. Enforces current limits."
+"Converter current relations for network expansion in LPAC models. Enforces current limits and `iconv >= |pconv_ac|`, where the reactive power is neglected."
 function constraint_converter_current_ne(pm::_PM.AbstractLPACModel, n::Int, i::Int, Umax, Imax)
     phi_vmc = _PM.var(pm, n, :phi_vmc_ne, i)
     pconv_ac = _PM.var(pm, n, :pconv_ac_ne, i)
     qconv_ac = _PM.var(pm, n, :qconv_ac_ne, i)
     iconv = _PM.var(pm, n, :iconv_ac_ne, i)
+
+    JuMP.@constraint(pm.model, iconv >= pconv_ac)
+    JuMP.@constraint(pm.model, iconv >= -pconv_ac)
     JuMP.@constraint(pm.model, iconv <= Imax)
 end
 

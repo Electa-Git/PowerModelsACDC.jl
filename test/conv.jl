@@ -103,7 +103,7 @@
             # Converter 1 is the only converter in service and the only controllable source of reactive power. It balances its DC bus
             # and keeps the voltage at its AC bus at 1.0 p.u., which determines its operating point at minimum cost. P and Q limits that
             # contain this operating point must not affect it, whether they are symmetric or not.
-            data = parse_file(pkgdir(PowerModelsACDC, "test", "data", "case5_acdc.m"))
+            data = parse_file(pkgdir(PowerModelsACDC, "test", "data", "case5_acdc.m"); tnep=true)
             data["convdc"]["2"]["status"] = 0
             data["convdc"]["3"]["status"] = 0
             data["bus"]["2"]["vmin"] = 1.0
@@ -131,6 +131,14 @@
                     @test result["termination_status"] == LOCALLY_SOLVED
                     @test result["solution"]["convdc"]["1"]["pconv"] ≈ pconv atol=1e-4
                     @test result["solution"]["convdc"]["1"]["qconv"] ≈ qconv rtol=1e-3
+                end
+                @testset "Candidate converter" begin
+                    case["convdc_ne"] = Dict{String,Any}("1" => pop!(case["convdc"], "1"))
+                    case["convdc_ne"]["1"]["cost"] = 0.0
+                    result = solve_tnep(case, PowerModels.LPACCPowerModel, scip)
+                    @test result["termination_status"] == OPTIMAL
+                    @test result["solution"]["convdc_ne"]["1"]["pconv"] ≈ pconv atol=1e-4
+                    @test result["solution"]["convdc_ne"]["1"]["qconv"] ≈ qconv rtol=1e-3
                 end
             end
         end
