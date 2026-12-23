@@ -86,4 +86,16 @@
             end
         end
     end
+    @testset "Current and losses" begin
+        @testset "LPACCPowerModel" begin
+            data = parse_file(pkgdir(PowerModelsACDC, "test", "data", "case5_acdc.m"))
+            result = solve_acdcopf(data, PowerModels.LPACCPowerModel, ipopt)
+            @test result["termination_status"] == LOCALLY_SOLVED
+            for (c, conv) in result["solution"]["convdc"] # covers rectifiers (pconv > 0) and inverters (pconv < 0)
+                losses = data["convdc"][c]["LossA"] + data["convdc"][c]["LossB"] * abs(conv["pconv"])
+                @test conv["iconv"] ≈ abs(conv["pconv"]) atol=1e-4
+                @test conv["pconv"] + conv["pdc"] ≈ losses rtol=1e-3
+            end
+        end
+    end
 end

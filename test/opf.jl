@@ -87,7 +87,7 @@
             @testset "5-bus AC/DC case" begin
                 result = solve_acdcopf(case5, PowerModels.LPACCPowerModel, ipopt; setting=s)
                 @test result["termination_status"] == LOCALLY_SOLVED
-                @test result["objective"] ≈ 183.92 rtol=1e-3
+                @test result["objective"] ≈ 184.26 rtol=1e-3
             end
         end
         @testset "QCRMPowerModel" begin

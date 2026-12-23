@@ -93,13 +93,15 @@ function constraint_conv_filter(pm::_PM.AbstractLPACModel, n::Int, i::Int, bv, f
     JuMP.@constraint(pm.model, qpr_fr + qtf_to + -bv*filter*(1+2*phi_vmf) == 0)
 end
 
-"Converter current relations in LPAC models. Enforces current limits."
+"Converter current relations in LPAC models. Enforces current limits and `iconv >= |pconv_ac|`, where the reactive power is neglected."
 function constraint_converter_current(pm::_PM.AbstractLPACModel, n::Int, i::Int, Umax, Imax)
     phi_vmc = _PM.var(pm, n, :phi_vmc, i)
     pconv_ac = _PM.var(pm, n, :pconv_ac, i)
     qconv_ac = _PM.var(pm, n, :qconv_ac, i)
     iconv = _PM.var(pm, n, :iconv_ac, i)
 
+    JuMP.@constraint(pm.model, iconv >= pconv_ac)
+    JuMP.@constraint(pm.model, iconv >= -pconv_ac)
     JuMP.@constraint(pm.model, iconv <= Imax)
 end
 
