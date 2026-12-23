@@ -461,6 +461,17 @@ P^{conv,ac}_c + P^{conv,dc}_c
 = a_c + b_c I^{conv}_c + c_c i^{conv,sq}_c.
 ```
 
+The package uses the two inequalities and the loss balance without the quadratic-loss term, both for existing converters and for candidate converters in expansion planning problems. For candidate converters, $a_c$ is multiplied by the binary investment variable, and the power and the current are zero if the converter is not built.
+
+The model of the converter station follows the LPAC formulation of Dave et al. (see References). That formulation includes the converter current in the loss balance, but does not state an explicit relation between the current and the converter power. In the package, the two inequalities provide this relation.
+
+The approximation has the following limitations:
+
+- The inequalities are a convex relaxation of $I^{conv}_c = |P^{conv,ac}_c|$, which is tight if $b_c > 0$ and energy has a positive marginal value at the DC bus of the converter. Otherwise, e.g., if zero-cost generation is curtailed because of a congested DC grid or if generation costs are negative, $I^{conv}_c$ can take any value between $|P^{conv,ac}_c|$ and $I^{max}_c$, and the converter losses can be overestimated by up to $b_c (I^{max}_c - |P^{conv,ac}_c|)$. For $b_c = 0$, the losses do not depend on $I^{conv}_c$ and its value is arbitrary within these limits.
+- The converter voltage is approximated by 1 p.u. and the reactive power $Q^{conv,ac}_c$ is neglected. The reactive power therefore does not contribute to the converter losses and is not limited by $I^{max}_c$. The data processing raises values of $I^{max}_c$ that are too small for the active and reactive power limits, so $I^{max}_c$ can only limit the active power if it is reduced afterwards, or if the active power limits are increased afterwards without updating $I^{max}_c$. The actual converter current can exceed $I^{max}_c$.
+- The apparent power is limited by a polygonal outer approximation of $(P^{conv,ac}_c)^2 + (Q^{conv,ac}_c)^2 \leq (S^{max}_c)^2$, for existing converters only if they have a phase reactor. The bound $S^{max}_c = \sqrt{\max(|P^{min}_c|, |P^{max}_c|)^2 + \max(|Q^{min}_c|, |Q^{max}_c|)^2}$ is derived from the lower and upper active and reactive power limits. It is therefore implied by these limits and is not an independent apparent power rating of the converter.
+- As with any LPAC solution, the results are an approximation and are not guaranteed to be feasible for the nonlinear AC power flow and converter equations.
+
 ## Transformer, reactor and filter constraints
 
 The converter station may contain a transformer, filter and phase reactor. These elements are modelled on the AC side of the converter and are switched off by setting the corresponding impedance or susceptance to zero.
@@ -519,6 +530,10 @@ The phase reactor links the filter-side voltage to the converter-side AC voltage
 The converter loss model, formulation hierarchy, and convex/linearized converter models are based on:
 
 H. Ergun, J. Dave, D. Van Hertem and F. Geth, "Optimal Power Flow for AC/DC Grids: Formulation, Convex Relaxation, Linear Approximation and Implementation," IEEE Transactions on Power Systems, DOI: 10.1109/TPWRS.2019.2897835.
+
+The LPAC model of the converter station is based on:
+
+J. Dave, H. Ergun and D. Van Hertem, "Relaxations and approximations of HVdc grid TNEP problem," Electric Power Systems Research, vol. 192, 106683, 2021, DOI: 10.1016/j.epsr.2020.106683.
 
 
 

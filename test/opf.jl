@@ -20,6 +20,20 @@
         @test acr["objective"] ≈ acp["objective"] rtol=1e-4   # 205.43 with the |V|^4 term
         @test soc["objective"] ≈ 190.27 rtol=1e-3            # 189.82 with the w^2 term
     end
+    @testset "Fixed load without active power demand: LPACC serves the reactive demand" begin
+        # regression for a load with pd = 0, whose reactive demand does not follow from a power factor
+        @testset "qd = $qd" for qd in [0.3, -0.2, 0.0]
+            case5_load = deepcopy(case5)
+            case5_load["load"]["2"]["pd"] = 0.0
+            case5_load["load"]["2"]["qd"] = qd
+            result = solve_acdcopf(case5_load, PowerModels.LPACCPowerModel, ipopt; setting=s)
+            @test result["termination_status"] == LOCALLY_SOLVED
+            for (l, load) in case5_load["load"]
+                @test result["solution"]["load"][l]["pflex"] ≈ load["pd"] atol=1e-5
+                @test result["solution"]["load"][l]["qflex"] ≈ load["qd"] atol=1e-5
+            end
+        end
+    end
     @testset "Single network" begin
         @testset "ACPPowerModel" begin
             @testset "3-bus case" begin
@@ -62,6 +76,18 @@
                 result = solve_acdcopf_iv(case5, PowerModels.IVRPowerModel, ipopt; setting=s)
                 @test result["termination_status"] == LOCALLY_SOLVED
                 @test result["objective"] ≈ 194.16 rtol=1e-3
+            end
+        end
+        @testset "LPACCPowerModel" begin
+            @testset "3-bus case" begin
+                result = solve_acdcopf(case3, PowerModels.LPACCPowerModel, ipopt; setting=s)
+                @test result["termination_status"] == LOCALLY_SOLVED
+                @test result["objective"] ≈ 5908.98 rtol=1e-3
+            end
+            @testset "5-bus AC/DC case" begin
+                result = solve_acdcopf(case5, PowerModels.LPACCPowerModel, ipopt; setting=s)
+                @test result["termination_status"] == LOCALLY_SOLVED
+                @test result["objective"] ≈ 184.26 rtol=1e-3
             end
         end
         @testset "QCRMPowerModel" begin

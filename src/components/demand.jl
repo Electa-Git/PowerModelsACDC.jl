@@ -212,8 +212,8 @@ function constraint_total_fixed_demand(pm::_PM.AbstractLPACModel, n::Int, i, pd,
     JuMP.@constraint(pm.model, pflex == pd)
     JuMP.@constraint(pm.model, pcurt == 0.0)
 
-    # Reactive power demand is given by the active power demand and the power factor angle of the load
-    JuMP.@constraint(pm.model, qflex == tan(pf_angle) * pflex)
+    # Reactive power demand is the reference demand `qd`; `tan(pf_angle)` is undefined for loads with pd = 0
+    JuMP.@constraint(pm.model, qflex == qd)
 end
 # NF
 function constraint_total_flexible_demand(pm::_PM.AbstractAPLossLessModels, n::Int, i, pd, pf_angle)

@@ -61,9 +61,10 @@ function constraint_conv_reactor(pm::_PM.AbstractLPACModel, n::Int, i::Int, rc, 
     cs = _PM.var(pm, n, :cs_vac,i)
 
     phi_vmc_ub = JuMP.upper_bound(phi_vmc)
-    ppr_to_ub = JuMP.upper_bound(_PM.var(pm, n)[:pconv_ac][i])
-    qpr_to_ub = JuMP.upper_bound(_PM.var(pm, n)[:qconv_ac][i])
-    Smax = sqrt(ppr_to_ub^2 + qpr_to_ub^2)
+    # Smax is derived from the active and reactive power limits, it is not an independent apparent power rating of the converter
+    p_abs_max = max(abs(JuMP.lower_bound(pconv_ac)), abs(JuMP.upper_bound(pconv_ac)))
+    q_abs_max = max(abs(JuMP.lower_bound(qconv_ac)), abs(JuMP.upper_bound(qconv_ac)))
+    Smax = sqrt(p_abs_max^2 + q_abs_max^2)
     zc = rc + im*xc
     if reactor
         yc = 1/(zc)
@@ -71,7 +72,7 @@ function constraint_conv_reactor(pm::_PM.AbstractLPACModel, n::Int, i::Int, rc, 
         bc = imag(yc)
         c1, c2, c3, c4 = lpac_power_flow_constraints(pm.model, gc, bc, phi_vmf, phi_vmc, vaf, vac, ppr_fr, ppr_to, qpr_fr, qpr_to, 1, cs)
         c5 = constraint_cos_angle_diff_PWL(pm, n, cs, vaf, vac)
-        c6 = constraint_conv_capacity_PWL(pm, n, ppr_to, qpr_to, ppr_to_ub, qpr_to_ub, Smax)
+        c6 = constraint_conv_capacity_PWL(pm, n, ppr_to, qpr_to, p_abs_max, q_abs_max, Smax)
    else
         JuMP.@constraint(pm.model, ppr_fr + ppr_to == 0)
         JuMP.@constraint(pm.model, qpr_fr + qpr_to == 0)
@@ -93,13 +94,15 @@ function constraint_conv_filter(pm::_PM.AbstractLPACModel, n::Int, i::Int, bv, f
     JuMP.@constraint(pm.model, qpr_fr + qtf_to + -bv*filter*(1+2*phi_vmf) == 0)
 end
 
-"Converter current relations in LPAC models. Enforces current limits."
+"Converter current relations in LPAC models. Enforces current limits and `iconv >= |pconv_ac|`, where the reactive power is neglected."
 function constraint_converter_current(pm::_PM.AbstractLPACModel, n::Int, i::Int, Umax, Imax)
     phi_vmc = _PM.var(pm, n, :phi_vmc, i)
     pconv_ac = _PM.var(pm, n, :pconv_ac, i)
     qconv_ac = _PM.var(pm, n, :qconv_ac, i)
     iconv = _PM.var(pm, n, :iconv_ac, i)
 
+    JuMP.@constraint(pm.model, iconv >= pconv_ac)
+    JuMP.@constraint(pm.model, iconv >= -pconv_ac)
     JuMP.@constraint(pm.model, iconv <= Imax)
 end
 
@@ -298,9 +301,10 @@ function constraint_conv_reactor_ne(pm::_PM.AbstractLPACModel, n::Int, i::Int, r
     z = _PM.var(pm, n, :conv_ne)[i]
 
     phi_vmc_ub = JuMP.upper_bound(phi_vmc)
-    ppr_to_ub = JuMP.upper_bound(_PM.var(pm, n)[:pconv_ac_ne][i])
-    qpr_to_ub = JuMP.upper_bound(_PM.var(pm, n)[:qconv_ac_ne][i])
-    Smax = sqrt(ppr_to_ub^2 + qpr_to_ub^2)
+    # Smax is derived from the active and reactive power limits, it is not an independent apparent power rating of the converter
+    p_abs_max = max(abs(JuMP.lower_bound(pconv_ac)), abs(JuMP.upper_bound(pconv_ac)))
+    q_abs_max = max(abs(JuMP.lower_bound(qconv_ac)), abs(JuMP.upper_bound(qconv_ac)))
+    Smax = sqrt(p_abs_max^2 + q_abs_max^2)
     zc = rc + im*xc
     if reactor
         yc = 1/(zc)
@@ -315,7 +319,7 @@ function constraint_conv_reactor_ne(pm::_PM.AbstractLPACModel, n::Int, i::Int, r
         JuMP.@constraint(pm.model, vac == vaf)
         JuMP.@constraint(pm.model, (1*z+phi_vmf) == (1*z+phi_vmc))
    end
-    c6 = constraint_conv_capacity_PWL(pm, n, ppr_to, qpr_to, ppr_to_ub, qpr_to_ub, Smax)
+    c6 = constraint_conv_capacity_PWL(pm, n, ppr_to, qpr_to, p_abs_max, q_abs_max, Smax)
     relaxation_semicont_variable_on_off(pm.model, phi_vmc, z)
     relaxation_semicont_variable_on_off(pm.model, vac, z)
 end
@@ -332,12 +336,15 @@ function constraint_conv_filter_ne(pm::_PM.AbstractLPACModel, n::Int, i::Int, bv
     JuMP.@constraint(pm.model, qpr_fr + qtf_to + -bv*filter*(1*z+2*phi_vmf) == 0)
 end
 
-"Converter current relations for network expansion in LPAC models. Enforces current limits."
+"Converter current relations for network expansion in LPAC models. Enforces current limits and `iconv >= |pconv_ac|`, where the reactive power is neglected."
 function constraint_converter_current_ne(pm::_PM.AbstractLPACModel, n::Int, i::Int, Umax, Imax)
     phi_vmc = _PM.var(pm, n, :phi_vmc_ne, i)
     pconv_ac = _PM.var(pm, n, :pconv_ac_ne, i)
     qconv_ac = _PM.var(pm, n, :qconv_ac_ne, i)
     iconv = _PM.var(pm, n, :iconv_ac_ne, i)
+
+    JuMP.@constraint(pm.model, iconv >= pconv_ac)
+    JuMP.@constraint(pm.model, iconv >= -pconv_ac)
     JuMP.@constraint(pm.model, iconv <= Imax)
 end
 
