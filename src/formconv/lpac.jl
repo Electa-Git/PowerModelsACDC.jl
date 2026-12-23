@@ -61,9 +61,10 @@ function constraint_conv_reactor(pm::_PM.AbstractLPACModel, n::Int, i::Int, rc, 
     cs = _PM.var(pm, n, :cs_vac,i)
 
     phi_vmc_ub = JuMP.upper_bound(phi_vmc)
-    ppr_to_ub = JuMP.upper_bound(_PM.var(pm, n)[:pconv_ac][i])
-    qpr_to_ub = JuMP.upper_bound(_PM.var(pm, n)[:qconv_ac][i])
-    Smax = sqrt(ppr_to_ub^2 + qpr_to_ub^2)
+    # Smax is derived from the active and reactive power limits, it is not an independent apparent power rating of the converter
+    p_abs_max = max(abs(JuMP.lower_bound(pconv_ac)), abs(JuMP.upper_bound(pconv_ac)))
+    q_abs_max = max(abs(JuMP.lower_bound(qconv_ac)), abs(JuMP.upper_bound(qconv_ac)))
+    Smax = sqrt(p_abs_max^2 + q_abs_max^2)
     zc = rc + im*xc
     if reactor
         yc = 1/(zc)
@@ -71,7 +72,7 @@ function constraint_conv_reactor(pm::_PM.AbstractLPACModel, n::Int, i::Int, rc, 
         bc = imag(yc)
         c1, c2, c3, c4 = lpac_power_flow_constraints(pm.model, gc, bc, phi_vmf, phi_vmc, vaf, vac, ppr_fr, ppr_to, qpr_fr, qpr_to, 1, cs)
         c5 = constraint_cos_angle_diff_PWL(pm, n, cs, vaf, vac)
-        c6 = constraint_conv_capacity_PWL(pm, n, ppr_to, qpr_to, ppr_to_ub, qpr_to_ub, Smax)
+        c6 = constraint_conv_capacity_PWL(pm, n, ppr_to, qpr_to, p_abs_max, q_abs_max, Smax)
    else
         JuMP.@constraint(pm.model, ppr_fr + ppr_to == 0)
         JuMP.@constraint(pm.model, qpr_fr + qpr_to == 0)

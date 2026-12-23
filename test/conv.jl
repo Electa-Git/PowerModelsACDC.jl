@@ -98,4 +98,41 @@
             end
         end
     end
+    @testset "Power limits" begin
+        @testset "LPACCPowerModel" begin
+            # Converter 1 is the only converter in service and the only controllable source of reactive power. It balances its DC bus
+            # and keeps the voltage at its AC bus at 1.0 p.u., which determines its operating point at minimum cost. P and Q limits that
+            # contain this operating point must not affect it, whether they are symmetric or not.
+            data = parse_file(pkgdir(PowerModelsACDC, "test", "data", "case5_acdc.m"))
+            data["convdc"]["2"]["status"] = 0
+            data["convdc"]["3"]["status"] = 0
+            data["bus"]["2"]["vmin"] = 1.0
+            data["bus"]["2"]["vmax"] = 1.0
+            for gen in values(data["gen"])
+                gen["qmin"] = 0.0
+                gen["qmax"] = 0.0
+            end
+            @testset "$name" for (name, pmin, pmax, qmin, qmax, pdc, qd, qconv) in [
+                ("Symmetric limits, inverter", -1.0, 1.0, -0.5, 0.5, -0.95, 0.3, -0.3823),
+                ("Symmetric limits, rectifier", -1.0, 1.0, -0.5, 0.5, 0.95, 0.1, -0.2326),
+                ("Inverter only", -1.0, 0.0, -0.5, 0.5, -0.95, 0.3, -0.3823),
+                ("Rectifier only", 0.0, 1.0, -0.5, 0.5, 0.95, 0.1, -0.2326),
+                ("Asymmetric reactive power limits, injection", -1.0, 1.0, -0.5, 0.1, -0.95, 0.3, -0.3823),
+                ("Asymmetric reactive power limits, absorption", -1.0, 1.0, -0.1, 0.5, -0.95, -0.5, 0.4125)
+            ]
+                case = deepcopy(data)
+                conv = case["convdc"]["1"]
+                merge!(conv, Dict("Pacmin" => pmin, "Pacmax" => pmax, "Qacmin" => qmin, "Qacmax" => qmax))
+                case["busdc"]["1"]["Pdc"] = pdc
+                case["load"]["1"]["qd"] = qd
+                pconv = (pdc + conv["LossA"]) / (1 - sign(pdc) * conv["LossB"]) # solves pconv - pdc = LossA + LossB * abs(pconv)
+                @testset "Existing converter" begin
+                    result = solve_acdcopf(case, PowerModels.LPACCPowerModel, ipopt)
+                    @test result["termination_status"] == LOCALLY_SOLVED
+                    @test result["solution"]["convdc"]["1"]["pconv"] ≈ pconv atol=1e-4
+                    @test result["solution"]["convdc"]["1"]["qconv"] ≈ qconv rtol=1e-3
+                end
+            end
+        end
+    end
 end
