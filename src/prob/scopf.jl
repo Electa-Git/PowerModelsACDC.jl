@@ -9,7 +9,7 @@ File-based or data-based entrypoint to solve a preventive Security-Constrained O
 - `model_type::Type` : PowerModels model type used to build the JuMP model.
 - `solver` : JuMP solver/optimizer (e.g., Ipopt, Gurobi).
 - `kwargs...` : Forwarded keyword arguments to `_PM.solve_model` (settings, `ref_extensions`, etc.).
-  Default reference extensions applied: `add_ref_dcgrid!`, `ref_add_pst!`, `ref_add_sssc!`, `ref_add_flex_load!`, `ref_add_gendc!`.
+  Default reference extensions applied: `add_ref_dcgrid!`, `ref_add_pst!`, `ref_add_sssc!`, `ref_add_flex_load!`, `ref_add_gendc!`, `ref_add_im!`.
 
 # Returns
 - PowerModels-style solution dictionary containing variable values, objective (when applicable) and solver termination information.
@@ -21,7 +21,7 @@ File-based or data-based entrypoint to solve a preventive Security-Constrained O
   assembles a preventive SCOPF objective.
 """
 function solve_scopf(data::Dict{String,Any}, model_type::Type, solver; kwargs...)
-    return _PM.solve_model(data, model_type, solver, build_scopf; ref_extensions = [add_ref_dcgrid!, ref_add_pst!, ref_add_sssc!, ref_add_flex_load!, ref_add_gendc!], kwargs...)
+    return _PM.solve_model(data, model_type, solver, build_scopf; ref_extensions = [add_ref_dcgrid!, ref_add_pst!, ref_add_sssc!, ref_add_flex_load!, ref_add_gendc!, ref_add_im!], kwargs...)
 end
 """
     build_scopf(pm::_PM.AbstractPowerModel)
@@ -55,6 +55,7 @@ function build_scopf(pm::_PM.AbstractPowerModel)
         variable_flexible_demand(pm; nw = n)
         variable_pst(pm; nw = n)
         variable_sssc(pm; nw = n)
+        variable_im(pm; nw = n)
         variable_generator_actions(pm; nw = n)
     end
     for n in pm.ref[:it][:pm][:hour_ids]
