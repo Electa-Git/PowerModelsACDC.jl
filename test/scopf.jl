@@ -6,6 +6,6 @@
     foreach(load -> merge!(load, Dict("flex" => 1, "pred_rel_max" => 0.3, "cost_red" => 1e4, "cost_curt" => 1e6)), values(data["load"]))
     data = create_scopf_data(data, 1, [1.0], [1.0])
     result = solve_scopf(data, PowerModels.ACPPowerModel, ipopt; multinetwork=true, setting=Dict("optimize_converter_droop" => true))
-    @test result["termination_status"] == LOCALLY_SOLVED
+    @test result["termination_status"] in (LOCALLY_SOLVED, ALMOST_LOCALLY_SOLVED) # macOS stops at Ipopt's acceptable level
     @test result["objective"] ≈ 1706.14 rtol=1e-3
 end
